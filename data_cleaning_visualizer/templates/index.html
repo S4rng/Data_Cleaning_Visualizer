@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DataLab — Clean & Visualize</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">D</span> DataLab</a>
+    <span class="top-note"><span class="live-dot"></span> Local data workspace</span>
+  </header>
+
+  <main class="shell">
+    <section class="hero">
+      <div class="eyebrow">PYTHON DATA WORKSPACE</div>
+      <h1>Make your data<br><span>work for you.</span></h1>
+      <p>Upload a dataset, clean messy records with pandas, and turn your data into clear visual insights with Matplotlib.</p>
+      <div class="tech-stack"><span>FLASK</span><span>PANDAS</span><span>MATPLOTLIB</span></div>
+    </section>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}<div class="messages">{% for category, message in messages %}<div class="alert {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    {% endwith %}
+
+    {% if not summary %}
+    <section class="upload-card">
+      <div class="upload-icon">↑</div>
+      <h2>Start with your dataset</h2>
+      <p>Upload a CSV or Excel file to begin exploring.</p>
+      <form method="post" enctype="multipart/form-data" class="upload-form">
+        <label class="file-picker"><input type="file" name="file" accept=".csv,.xlsx" required><span>Choose a file</span><small>CSV or XLSX · Max 16 MB</small></label>
+        <button class="button primary" type="submit">Upload dataset <span>→</span></button>
+      </form>
+    </section>
+    {% else %}
+    <section class="dataset-heading">
+      <div><div class="eyebrow">CURRENT DATASET</div><h2>Your data overview</h2><p>Review the dataset, apply cleaning operations, and generate a chart.</p></div>
+      <div class="heading-actions"><a class="button secondary" href="{{ url_for('download') }}">↓ Download CSV</a><a class="text-link" href="{{ url_for('reset') }}">Clear dataset</a></div>
+    </section>
+
+    <section class="stats-grid">
+      <article class="stat-card"><span>Rows</span><strong>{{ "{:,}".format(summary.rows) }}</strong><small>Records in dataset</small></article>
+      <article class="stat-card"><span>Columns</span><strong>{{ summary.columns }}</strong><small>Features / fields</small></article>
+      <article class="stat-card"><span>Missing values</span><strong class="{{ 'warning-number' if summary.missing else '' }}">{{ summary.missing }}</strong><small>Empty cells detected</small></article>
+      <article class="stat-card"><span>Duplicates</span><strong>{{ summary.duplicates }}</strong><small>Repeated rows</small></article>
+    </section>
+
+    <section class="work-grid">
+      <article class="panel">
+        <div class="panel-heading"><div><div class="eyebrow">01 / TRANSFORM</div><h3>Clean your data</h3></div><span class="panel-icon">✳</span></div>
+        <p class="panel-desc">Choose the operations you want pandas to apply to the active dataset.</p>
+        <form action="{{ url_for('clean') }}" method="post" class="form-stack">
+          <label class="check-row"><input type="checkbox" name="drop_duplicates" value="yes" checked><span><b>Remove duplicate rows</b><small>Keep only the first occurrence.</small></span></label>
+          <label class="check-row"><input type="checkbox" name="trim_text" value="yes" checked><span><b>Trim text whitespace</b><small>Remove extra spaces around text values.</small></span></label>
+          <div class="field"><label for="missing_action">Handle missing values</label><select name="missing_action" id="missing_action"><option value="keep">Keep as they are</option><option value="drop">Drop rows with missing values</option><option value="mean">Fill numeric values with mean</option><option value="median">Fill numeric values with median</option><option value="zero">Fill numeric values with zero</option></select><small>For mean, median and zero, text columns are filled with their most frequent value when possible.</small></div>
+          <button class="button primary full" type="submit">Apply cleaning <span>→</span></button>
+        </form>
+      </article>
+
+      <article class="panel">
+        <div class="panel-heading"><div><div class="eyebrow">02 / EXPLORE</div><h3>Create a visual</h3></div><span class="panel-icon">▥</span></div>
+        <p class="panel-desc">Build a chart from your dataset using Matplotlib.</p>
+        <form action="{{ url_for('visualize') }}" method="post" class="form-stack">
+          <div class="field"><label for="chart_type">Chart type</label><select name="chart_type" id="chart_type"><option value="histogram">Histogram</option><option value="bar">Bar chart (category counts)</option><option value="line">Line chart</option><option value="scatter">Scatter plot</option><option value="correlation">Correlation heatmap</option></select></div>
+          <div class="field"><label for="x_col">X / data column</label><select name="x_col" id="x_col"><option value="">Select a column</option>{% for col in columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}</select></div>
+          <div class="field"><label for="y_col">Y column <span class="optional">OPTIONAL</span></label><select name="y_col" id="y_col"><option value="">Select a column</option>{% for col in columns %}<option value="{{ col }}">{{ col }}</option>{% endfor %}</select></div>
+          <button class="button primary full" type="submit">Generate chart <span>→</span></button>
+        </form>
+      </article>
+    </section>
+
+    <section class="panel table-panel">
+      <div class="panel-heading"><div><div class="eyebrow">03 / INSPECT</div><h3>Data preview</h3></div><span class="table-meta">First 10 rows</span></div>
+      <div class="table-wrap"><table><thead><tr>{% for col in columns %}<th>{{ col }}</th>{% endfor %}</tr></thead><tbody>{% for row in preview %}<tr>{% for col in columns %}<td>{{ row[col] }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+      <div class="column-list"><b>Column types</b>{% for col, dtype in dtypes.items() %}<span>{{ col }} <em>{{ dtype }}</em></span>{% endfor %}</div>
+    </section>
+
+    {% if chart_url %}
+    <section class="panel chart-panel">
+      <div class="panel-heading"><div><div class="eyebrow">04 / INSIGHT</div><h3>Your visualization</h3></div><a class="text-link" href="{{ chart_url }}" target="_blank">Open image ↗</a></div>
+      <img class="chart-image" src="{{ chart_url }}" alt="Generated data visualization">
+    </section>
+    {% endif %}
+    {% endif %}
+    <footer>Built with Flask · pandas · Matplotlib <span>Data stays in your local app folder.</span></footer>
+  </main>
+</body>
+</html>
